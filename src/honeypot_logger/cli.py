@@ -307,11 +307,18 @@ def cmd_demo(args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="honeypot",
-        description="Lightweight honeypot with IOC export and analysis",
+        description="Lightweight honeypot with SSH/HTTP/SMB simulation, attacker profiling, and IOC export.",
+        epilog="""examples:
+  honeypot start --services ssh,http     Start SSH and HTTP listeners
+  honeypot analyze                       Profile attackers from captured events
+  honeypot export --format stix          Export IOCs as STIX 2.1
+  honeypot report                        Generate HTML activity report
+  honeypot --demo                        Generate report from synthetic data""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--db", default=None, help="Database path")
-    parser.add_argument("-o", "--output", default="./output", help="Output directory")
-    parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument("--db", default=None, help="SQLite database path (default: auto)")
+    parser.add_argument("-o", "--output", default="./output", help="Output directory for reports and exports")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")
     parser.add_argument(
         "--demo",
         action="store_true",
@@ -321,18 +328,18 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command")
 
     start_p = sub.add_parser("start", help="Start honeypot services")
-    start_p.add_argument("--services", default="ssh,http,smb", help="Comma-separated service list")
+    start_p.add_argument("--services", default="ssh,http,smb", help="Comma-separated list (default: ssh,http,smb)")
 
-    analyze_p = sub.add_parser("analyze", help="Analyze captured events")
-    analyze_p.add_argument("--threshold", type=int, default=5, help="Brute force threshold")
+    analyze_p = sub.add_parser("analyze", help="Profile attackers and detect patterns")
+    analyze_p.add_argument("--threshold", type=int, default=5, help="Min failed attempts for brute force (default: 5)")
 
-    export_p = sub.add_parser("export", help="Export attacker IOCs")
-    export_p.add_argument("--format", choices=["stix", "csv", "all"], default="all")
+    export_p = sub.add_parser("export", help="Export attacker IOCs as STIX 2.1 or CSV")
+    export_p.add_argument("--format", choices=["stix", "csv", "all"], default="all", help="Export format (default: all)")
 
-    sub.add_parser("report", help="Generate HTML activity report")
+    sub.add_parser("report", help="Generate HTML activity report with charts")
 
-    clear_p = sub.add_parser("clear", help="Clear stored events")
-    clear_p.add_argument("--service", help="Clear events for a specific service")
+    clear_p = sub.add_parser("clear", help="Clear stored events from database")
+    clear_p.add_argument("--service", help="Clear only events for this service")
 
     args = parser.parse_args()
 
