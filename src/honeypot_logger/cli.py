@@ -309,11 +309,15 @@ def main() -> None:
         prog="honeypot",
         description="Lightweight honeypot with SSH/HTTP/SMB simulation, attacker profiling, and IOC export.",
         epilog="""examples:
-  honeypot start --services ssh,http     Start SSH and HTTP listeners
-  honeypot analyze                       Profile attackers from captured events
-  honeypot export --format stix          Export IOCs as STIX 2.1
-  honeypot report                        Generate HTML activity report
-  honeypot --demo                        Generate report from synthetic data""",
+  honeypot start                             Start all listeners (SSH, HTTP, SMB)
+  honeypot start --services ssh,http         Start SSH and HTTP listeners only
+  honeypot analyze                           Profile attackers from captured events
+  honeypot analyze --threshold 10            Set brute-force detection threshold
+  honeypot export --format stix -o ./iocs    Export IOCs as STIX 2.1 bundle
+  honeypot export --format csv -o ./iocs     Export attacker IOCs as CSV
+  honeypot report -o ./reports               Generate HTML activity report
+  honeypot clear --service ssh               Wipe SSH events only
+  honeypot --demo                            Generate report from synthetic data""",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--db", default=None, help="SQLite database path (default: auto)")
