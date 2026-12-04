@@ -19,6 +19,14 @@ honeypot start                        # all services
 honeypot start --services ssh,http    # just SSH and HTTP
 ```
 
+
+## Docker
+
+```bash
+docker build -t rumaiiis/honeypot-logger .
+docker run --rm -p 2222:2222 -p 8080:8080 rumaiiis/honeypot-logger --help
+```
+
 ## What it catches
 
 ```
