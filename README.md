@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/rumaiiis/honeypot-logger/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/honeypot-logger/actions/workflows/ci.yml)
 
+![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+
 Drop fake SSH, HTTP, and SMB services on your network. When something touches them, you know it shouldn't be there.
 
 Every connection gets logged to SQLite with structured metadata: credentials tried, paths requested, client banners, timestamps. The analyzer scores each source IP by threat level and flags brute force and port scan patterns. Export the IOCs as STIX 2.1 or CSV and feed them straight into your SIEM or TIP.
