@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "honeypot-logger"
+version = "0.1.0"
+description = "Lightweight honeypot service with structured logging, attacker profiling, and IOC export"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Rumais PP"}]
+dependencies = []
+
+[project.scripts]
+honeypot = "honeypot_logger.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pytest-cov"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
