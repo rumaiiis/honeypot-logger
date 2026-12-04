@@ -17,11 +17,13 @@ from honeypot_logger.analyzer import (
     get_top_paths,
 )
 from honeypot_logger.config import HoneypotConfig
+from honeypot_logger.credential_analyzer import analyze_credentials, print_credential_report
 from honeypot_logger.fingerprint import classify_attacker, cluster_by_behavior, format_cluster_summary
 from honeypot_logger.geo import lookup_profiles, build_origin_map_svg
 from honeypot_logger.ioc_exporter import export_csv, export_stix
 from honeypot_logger.models import AttackerProfile
 from honeypot_logger.reporter import generate_report
+from honeypot_logger.session_replay import replay_sessions, print_replay_report
 from honeypot_logger.storage import EventStore
 
 
@@ -415,6 +417,11 @@ def main() -> None:
     profile_p.add_argument("--format", "-f", choices=["text", "json"], default="text", help="Output format")
     profile_p.add_argument("-o", "--output", default="./output", help="Output directory")
 
+    cred_p = sub.add_parser("credentials", help="Analyze captured credentials for patterns and spray attacks")
+
+    replay_p = sub.add_parser("replay", help="Reconstruct attacker sessions into action sequences")
+    replay_p.add_argument("--top", type=int, default=5, help="Number of top sessions to show (default: 5)")
+
     clear_p = sub.add_parser("clear", help="Clear stored events from database")
     clear_p.add_argument("--service", help="Clear only events for this service")
 
@@ -435,6 +442,8 @@ def main() -> None:
         "export": cmd_export,
         "report": cmd_report,
         "profile": cmd_profile,
+        "credentials": cmd_credentials,
+        "replay": cmd_replay,
         "clear": cmd_clear,
     }
 
@@ -442,6 +451,35 @@ def main() -> None:
         commands[args.command](args)
     else:
         parser.print_help()
+
+
+def cmd_credentials(args: argparse.Namespace) -> None:
+    """Analyze captured credentials for patterns and spray attacks."""
+    store = _get_store(args)
+    events = store.get_events(limit=10000)
+    store.close()
+
+    if not events:
+        print("No events found.")
+        return
+
+    profiles = build_attacker_profiles(events)
+    cred_report = analyze_credentials(profiles)
+    print_credential_report(cred_report)
+
+
+def cmd_replay(args: argparse.Namespace) -> None:
+    """Reconstruct attacker sessions into readable action sequences."""
+    store = _get_store(args)
+    events = store.get_events(limit=10000)
+    store.close()
+
+    if not events:
+        print("No events found.")
+        return
+
+    replay_report = replay_sessions(events)
+    print_replay_report(replay_report)
 
 
 if __name__ == "__main__":
