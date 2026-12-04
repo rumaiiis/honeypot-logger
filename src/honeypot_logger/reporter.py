@@ -75,9 +75,11 @@ tr:last-child td {{ border-bottom: none; }}
   {creds_svg}
 </div>
 
+{origin_map_section}
+
 <h2>Top Attackers</h2>
 <table>
-<tr><th>IP Address</th><th>Events</th><th>Services</th><th>Threat Score</th><th>Classification</th></tr>
+<tr><th>IP Address</th><th>Origin</th><th>Events</th><th>Services</th><th>Threat Score</th><th>Behavior</th></tr>
 {attacker_rows}
 </table>
 
@@ -115,21 +117,42 @@ def generate_report(
     services_active: int,
     output_path: str,
     period: str = "",
+    origin_map_svg: str = "",
+    geo_map: dict | None = None,
+    behavior_labels: dict | None = None,
 ) -> str:
     """Generate dark-themed HTML activity report."""
     brute_force_count = sum(1 for p in profiles if p.is_brute_forcer)
 
+    geo_map = geo_map or {}
+    behavior_labels = behavior_labels or {}
+
     rows = []
     for p in profiles[:20]:
         cls = _score_class(p.threat_score)
+        geo = geo_map.get(p.source_ip)
+        origin_str = f"{geo.country_code}/{geo.city}" if geo else "Unknown"
+        label = behavior_labels.get(p.source_ip)
+        behavior_str = label.primary if label else _classification(p)
         rows.append(
             f"<tr>"
             f"<td><code>{p.source_ip}</code></td>"
+            f"<td>{origin_str}</td>"
             f"<td>{p.total_events}</td>"
             f"<td>{_service_tags(p.services_targeted)}</td>"
             f'<td class="score {cls}">{p.threat_score}/100</td>'
-            f"<td>{_classification(p)}</td>"
+            f"<td>{behavior_str}</td>"
             f"</tr>"
+        )
+
+    origin_map_section = ""
+    if origin_map_svg:
+        origin_map_section = (
+            '<div style="background:var(--card-bg);border:1px solid var(--border);'
+            'border-radius:8px;padding:1rem;margin-bottom:2rem">'
+            '<div style="color:var(--dim);font-size:0.8rem;text-transform:uppercase;'
+            'margin-bottom:0.5rem">Attacker Origins</div>'
+            f'{origin_map_svg}</div>'
         )
 
     # Build chart data
@@ -178,6 +201,7 @@ def generate_report(
         timeline_svg=timeline_svg_str,
         pie_svg=pie_svg_str,
         creds_svg=creds_svg_str,
+        origin_map_section=origin_map_section,
         generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
     )
 

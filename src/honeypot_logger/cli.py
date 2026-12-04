@@ -17,6 +17,8 @@ from honeypot_logger.analyzer import (
     get_top_paths,
 )
 from honeypot_logger.config import HoneypotConfig
+from honeypot_logger.fingerprint import classify_attacker, cluster_by_behavior, format_cluster_summary
+from honeypot_logger.geo import lookup_profiles, build_origin_map_svg
 from honeypot_logger.ioc_exporter import export_csv, export_stix
 from honeypot_logger.models import AttackerProfile
 from honeypot_logger.reporter import generate_report
@@ -91,10 +93,17 @@ def cmd_analyze(args: argparse.Namespace) -> None:
 
     print("Top attackers by threat score:")
     for p in profiles[:10]:
+        label = classify_attacker(p)
+        geo = lookup_profiles([p])[p.source_ip]
         print(
-            f"  {p.source_ip}: score={p.threat_score}/100 "
+            f"  {p.source_ip} ({geo.country_code}/{geo.city}): "
+            f"score={p.threat_score}/100 type={label.primary} "
             f"events={p.total_events} services={','.join(p.services_targeted)}"
         )
+
+    print()
+    clusters = cluster_by_behavior(profiles)
+    print(format_cluster_summary(clusters))
 
 
 def cmd_export(args: argparse.Namespace) -> None:
@@ -287,11 +296,68 @@ def _build_demo_data() -> list[AttackerProfile]:
     return profiles
 
 
+def cmd_profile(args: argparse.Namespace) -> None:
+    """Generate threat actor profiles with behavior clustering and geo."""
+    import json as _json
+
+    store = _get_store(args)
+    events = store.get_events(limit=10000)
+    store.close()
+
+    if not events:
+        print("No events found.")
+        return
+
+    profiles = build_attacker_profiles(events)
+    geo_map = lookup_profiles(profiles)
+    clusters = cluster_by_behavior(profiles)
+
+    if args.format == "json":
+        output_dir = Path(args.output)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        data = []
+        for p in profiles:
+            label = classify_attacker(p)
+            geo = geo_map[p.source_ip]
+            data.append({
+                "ip": p.source_ip,
+                "behavior": label.primary,
+                "confidence": label.confidence,
+                "tags": label.tags,
+                "threat_score": p.threat_score,
+                "country": geo.country_code,
+                "city": geo.city,
+                "total_events": p.total_events,
+                "services": p.services_targeted,
+            })
+        out_path = output_dir / "threat-actors.json"
+        out_path.write_text(_json.dumps(data, indent=2), encoding="utf-8")
+        print(f"Threat actor profiles: {out_path}")
+    else:
+        print(format_cluster_summary(clusters))
+        print()
+        for p in profiles:
+            label = classify_attacker(p)
+            geo = geo_map[p.source_ip]
+            print(
+                f"  {p.source_ip} | {geo.country_name} ({geo.city}) | "
+                f"type={label.primary} score={p.threat_score} | "
+                f"tags: {', '.join(label.tags) or 'none'}"
+            )
+
+
 def cmd_demo(args: argparse.Namespace) -> None:
     """Generate a demo HTML report from synthetic honeypot data."""
     profiles = _build_demo_data()
     total_events = sum(p.total_events for p in profiles)
     services = {svc for p in profiles for svc in p.services_targeted}
+
+    geo_map = lookup_profiles(profiles)
+    geo_locations = list(geo_map.values())
+    origin_map_svg = build_origin_map_svg(geo_locations)
+
+    clusters = cluster_by_behavior(profiles)
+    behavior_labels = {p.source_ip: classify_attacker(p) for p in profiles}
 
     output_path = str(Path("demo-report.html").resolve())
     path = generate_report(
@@ -300,6 +366,9 @@ def cmd_demo(args: argparse.Namespace) -> None:
         services_active=len(services),
         output_path=output_path,
         period="Demo data, 6-hour synthetic window",
+        origin_map_svg=origin_map_svg,
+        geo_map=geo_map,
+        behavior_labels=behavior_labels,
     )
     print(f"Demo report generated: {path}")
 
@@ -342,6 +411,10 @@ def main() -> None:
 
     sub.add_parser("report", help="Generate HTML activity report with charts")
 
+    profile_p = sub.add_parser("profile", help="Generate threat actor profiles with behavior clustering")
+    profile_p.add_argument("--format", "-f", choices=["text", "json"], default="text", help="Output format")
+    profile_p.add_argument("-o", "--output", default="./output", help="Output directory")
+
     clear_p = sub.add_parser("clear", help="Clear stored events from database")
     clear_p.add_argument("--service", help="Clear only events for this service")
 
@@ -361,6 +434,7 @@ def main() -> None:
         "analyze": cmd_analyze,
         "export": cmd_export,
         "report": cmd_report,
+        "profile": cmd_profile,
         "clear": cmd_clear,
     }
 
