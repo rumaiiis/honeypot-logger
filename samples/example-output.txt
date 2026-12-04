@@ -1,0 +1,39 @@
+$ honeypot start --services ssh,http --mock --duration 60
+
+[14:22:01] Starting honeypot services...
+[14:22:01] SSH listener on 0.0.0.0:2222
+[14:22:01] HTTP listener on 0.0.0.0:8080
+[14:22:01] Logging to honeypot.db
+
+[14:22:14] SSH  198.51.100.23  admin/password123         FAIL
+[14:22:15] SSH  198.51.100.23  admin/admin               FAIL
+[14:22:15] SSH  198.51.100.23  root/toor                 FAIL
+[14:22:16] SSH  198.51.100.23  root/123456               FAIL
+[14:22:18] HTTP 203.0.113.44   GET /wp-login.php         404
+[14:22:19] HTTP 203.0.113.44   GET /admin/               404
+[14:22:19] HTTP 203.0.113.44   GET /.env                 404
+[14:22:31] SSH  198.51.100.23  root/password             FAIL
+[14:22:45] HTTP 203.0.113.91   POST /api/login           200
+[14:23:01] Stopping services (duration reached)
+
+Collected 9 events from 3 unique sources in 60s.
+
+---
+
+$ honeypot analyze --db honeypot.db
+
+Attacker Profiles
+=================
+  198.51.100.23   SSH brute force   threat_score=78   5 attempts in 17s
+  203.0.113.44    Web recon         threat_score=42   3 path probes
+  203.0.113.91    API probe         threat_score=25   1 POST attempt
+
+Top credentials: root (3), admin (2)
+Top paths: /wp-login.php, /admin/, /.env
+
+---
+
+$ honeypot export --format stix --db honeypot.db -o ./output
+
+Exported 3 STIX 2.1 indicators to ./output/honeypot-iocs.json
+Exported 3 rows to ./output/honeypot-iocs.csv
