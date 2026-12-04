@@ -67,6 +67,30 @@ honeypot clear                              # wipe event store
 honeypot clear --service ssh                # wipe SSH events only
 ```
 
+## Sample output
+
+```text
+$ honeypot stats
+
+Honeypot Activity Summary
+=========================
+  Total events:         3,842
+  Unique sources:          47
+  Active services:     SSH, HTTP, SMB
+
+  SSH:    2,104 events (brute force: 12 sources)
+  HTTP:     891 events (path traversal: 34, scanner: 19)
+  SMB:      847 events (share enum: 8, relay attempt: 3)
+
+  Top attackers:
+    198.51.100.14       412 events  threat=87/100  [brute-force, scanner]
+    203.0.113.201       284 events  threat=72/100  [path-traversal]
+    198.51.100.88       198 events  threat=65/100  [share-enum, brute-force]
+
+  [+] STIX 2.1 bundle: honeypot export --format stix -o ./output
+  [+] HTML report:     honeypot report -o ./output
+```
+
 ## How it works
 
 ```
@@ -89,6 +113,10 @@ Events stored in SQLite with indexed queries. Filter by service, source IP, time
 - [threat-intel-aggregator](https://github.com/rumaiiis/threat-intel-aggregator) -- IOC aggregation from public feeds
 - [network-pcap-analyzer](https://github.com/rumaiiis/network-pcap-analyzer) -- PCAP analysis with beacon detection
 - [ir-playbook-runner](https://github.com/rumaiiis/ir-playbook-runner) -- automated IR playbook execution
+
+## Author
+
+**Rumais PP** -- Detection Engineer -- [rumaiiis.github.io](https://rumaiiis.github.io) -- [LinkedIn](https://www.linkedin.com/in/rumais-pp)
 
 ## License
 
