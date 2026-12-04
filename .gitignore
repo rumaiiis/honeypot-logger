@@ -10,4 +10,14 @@ htmlcov/
 *.db
 output/
 .env
+.env.*
 *.log
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
