@@ -1,0 +1,25 @@
+services:
+  ssh:
+    port: 2222
+    enabled: true
+    banner: "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.1"
+  http:
+    port: 8080
+    enabled: true
+    server_header: "Apache/2.4.52 (Ubuntu)"
+  smb:
+    port: 4445
+    enabled: true
+    hostname: "FILESERVER01"
+
+analysis:
+  brute_force_threshold: 5
+  scan_detection: true
+
+storage:
+  database: ./honeypot.db
+  max_events: 100000
+
+logging:
+  level: INFO
+  output: ./logs
