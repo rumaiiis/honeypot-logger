@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import random
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,6 +18,7 @@ from honeypot_logger.analyzer import (
 )
 from honeypot_logger.config import HoneypotConfig
 from honeypot_logger.ioc_exporter import export_csv, export_stix
+from honeypot_logger.models import AttackerProfile
 from honeypot_logger.reporter import generate_report
 from honeypot_logger.storage import EventStore
 
@@ -160,6 +162,148 @@ def cmd_clear(args: argparse.Namespace) -> None:
     store.close()
 
 
+def _build_demo_data() -> list[AttackerProfile]:
+    """Build synthetic attacker profiles for demonstration purposes.
+
+    Uses RFC 5737 documentation IP ranges only (192.0.2.0/24,
+    198.51.100.0/24, 203.0.113.0/24). Returns 7 profiles with
+    threat scores spanning roughly 20 to 70.
+    """
+    random.seed(42)
+    base_time = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) - timedelta(hours=6)
+
+    common_usernames = ["admin", "root", "test", "oracle", "ubuntu", "guest", "deploy", "postgres", "mysql", "ftpuser"]
+    common_passwords = ["123456", "password", "admin", "root", "letmein", "changeme", "qwerty", "test123", "welcome1", "P@ssw0rd"]
+
+    def _make_creds(count: int) -> list[dict]:
+        pairs = []
+        for i in range(count):
+            pairs.append({
+                "username": common_usernames[i % len(common_usernames)],
+                "password": common_passwords[i % len(common_passwords)],
+            })
+        return pairs
+
+    def _rand_time(offset_hours_min: float, offset_hours_max: float) -> datetime:
+        offset = random.uniform(offset_hours_min, offset_hours_max)
+        return base_time + timedelta(hours=offset)
+
+    profiles = [
+        # 1. Aggressive scanner and brute forcer with payloads. Score: 70
+        AttackerProfile(
+            source_ip="192.0.2.17",
+            first_seen=_rand_time(0.0, 0.5),
+            last_seen=_rand_time(5.0, 6.0),
+            total_events=34,
+            services_targeted=["ssh", "http", "smb"],
+            sessions=["s001", "s002", "s003", "s004"],
+            credentials_attempted=_make_creds(10),
+            paths_requested=["/admin", "/wp-login.php", "/.env", "/phpmyadmin", "/config.json"],
+            user_agents=["Mozilla/5.0 (compatible; scanner/1.0)"],
+            payloads=["<?php system($_GET['cmd']); ?>", "() { :; }; /bin/bash -c 'cat /etc/passwd'"],
+        ),
+        # 2. Brute forcer with payloads, two services. Score: 59
+        AttackerProfile(
+            source_ip="198.51.100.44",
+            first_seen=_rand_time(0.5, 1.0),
+            last_seen=_rand_time(4.5, 5.5),
+            total_events=18,
+            services_targeted=["ssh", "http"],
+            sessions=["s005", "s006", "s007"],
+            credentials_attempted=_make_creds(8),
+            paths_requested=["/login", "/api/v1/token", "/shell"],
+            user_agents=["python-requests/2.28.1"],
+            payloads=["'; DROP TABLE users; --"],
+        ),
+        # 3. HTTP scanner with payloads. Score: 47
+        AttackerProfile(
+            source_ip="192.0.2.55",
+            first_seen=_rand_time(1.0, 1.5),
+            last_seen=_rand_time(3.5, 4.5),
+            total_events=14,
+            services_targeted=["http", "smb"],
+            sessions=["s008", "s009"],
+            credentials_attempted=_make_creds(4),
+            paths_requested=["/robots.txt", "/sitemap.xml", "/backup.zip", "/wp-config.php"],
+            user_agents=["Googlebot/2.1 (compatible)"],
+            payloads=["<script>alert(1)</script>"],
+        ),
+        # 4. SSH brute forcer, single service. Score: 40
+        AttackerProfile(
+            source_ip="203.0.113.7",
+            first_seen=_rand_time(1.5, 2.0),
+            last_seen=_rand_time(4.0, 5.0),
+            total_events=15,
+            services_targeted=["ssh"],
+            sessions=["s010", "s011"],
+            credentials_attempted=_make_creds(10),
+            paths_requested=[],
+            user_agents=[],
+            payloads=[],
+        ),
+        # 5. Multi-service scanner. Score: 34
+        AttackerProfile(
+            source_ip="192.0.2.203",
+            first_seen=_rand_time(2.0, 2.5),
+            last_seen=_rand_time(3.5, 4.5),
+            total_events=12,
+            services_targeted=["http", "smb"],
+            sessions=["s012", "s013"],
+            credentials_attempted=_make_creds(6),
+            paths_requested=["/index.html", "/server-status"],
+            user_agents=["curl/7.88.0"],
+            payloads=[],
+        ),
+        # 6. Light SSH brute forcer. Score: 25
+        AttackerProfile(
+            source_ip="198.51.100.88",
+            first_seen=_rand_time(3.0, 3.5),
+            last_seen=_rand_time(5.0, 5.5),
+            total_events=10,
+            services_targeted=["ssh"],
+            sessions=["s014"],
+            credentials_attempted=_make_creds(5),
+            paths_requested=[],
+            user_agents=[],
+            payloads=[],
+        ),
+        # 7. Light reconnaissance. Score: 20
+        AttackerProfile(
+            source_ip="203.0.113.191",
+            first_seen=_rand_time(4.0, 4.5),
+            last_seen=_rand_time(5.5, 6.0),
+            total_events=6,
+            services_targeted=["http", "ssh"],
+            sessions=["s015"],
+            credentials_attempted=_make_creds(2),
+            paths_requested=["/"],
+            user_agents=["Mozilla/5.0"],
+            payloads=[],
+        ),
+    ]
+
+    # Sort by threat score descending, matching the report's display order
+    profiles.sort(key=lambda p: p.threat_score, reverse=True)
+    return profiles
+
+
+def cmd_demo(args: argparse.Namespace) -> None:
+    """Generate a demo HTML report from synthetic honeypot data."""
+    profiles = _build_demo_data()
+    total_events = sum(p.total_events for p in profiles)
+    services = {svc for p in profiles for svc in p.services_targeted}
+
+    output_path = str(Path("demo-report.html").resolve())
+    path = generate_report(
+        profiles=profiles,
+        total_events=total_events,
+        services_active=len(services),
+        output_path=output_path,
+        period="Demo data, 6-hour synthetic window",
+    )
+    print(f"Demo report generated: {path}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="honeypot",
@@ -168,6 +312,11 @@ def main() -> None:
     parser.add_argument("--db", default=None, help="Database path")
     parser.add_argument("-o", "--output", default="./output", help="Output directory")
     parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Generate an HTML report from synthetic honeypot data (demo-report.html)",
+    )
 
     sub = parser.add_subparsers(dest="command")
 
@@ -191,6 +340,10 @@ def main() -> None:
         logging.basicConfig(level=logging.DEBUG)
     else:
         logging.basicConfig(level=logging.INFO)
+
+    if args.demo:
+        cmd_demo(args)
+        return
 
     commands = {
         "start": cmd_start,
