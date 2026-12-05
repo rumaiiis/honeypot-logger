@@ -3,6 +3,7 @@
 [![CI](https://github.com/rumaiiis/honeypot-logger/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/honeypot-logger/actions/workflows/ci.yml)
 
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+[![CodeQL](https://github.com/rumaiiis/honeypot-logger/actions/workflows/codeql.yml/badge.svg)](https://github.com/rumaiiis/honeypot-logger/actions/workflows/codeql.yml)
 
 Drop fake SSH, HTTP, and SMB services on your network. When something touches them, you know it shouldn't be there.
 
